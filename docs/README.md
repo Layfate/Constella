@@ -1,6 +1,6 @@
 # Constella documentation
 
-Reference pages for every module in Constella v0.4.0.
+Reference pages for every module in Constella v0.5.0.
 
 ## Architecture
 

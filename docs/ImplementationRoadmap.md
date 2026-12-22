@@ -26,7 +26,7 @@ Each one is built from the existing 13 modules. None adds a module, a dependency
 | Template and demo on contracts | Template on contracts; the `src/` demo stays on the plain API | The demo also shows that untyped code keeps working unchanged |
 | Spikes: typed validators, typed client results | Not done; `Invoke` keeps returning `(boolean, ...any)` | No design found that types results without a per-call allocation; the limit is documented in Network.md |
 
-**On `main`, for 0.5.0: Phase 3 and part of Phase 5.** Still open for 0.5.0: the soak result and the characters-on load phase (0.4), and `Metrics` for Network and Data with the `Mutate` audit (Phase 5). Differences from the plan:
+**0.5.0 ships Phase 3 and part of Phase 5.** Not in 0.5.0 and still to do: the soak result and the characters-on load phase (0.4), and `Metrics` for Network and Data with the `Mutate` audit (Phase 5). Differences from the plan:
 
 | Planned | Built | Why |
 | --- | --- | --- |
@@ -245,7 +245,7 @@ The new-solver path (`Get: <K>(self, key: K) -> index<T, K>`) is a later, separa
 - New cases: `Data: Set one key`, `Update one key`, `Mutate one key` and `Mutate one key (Keys option)` on a 20-key profile, plus `Set with CheckWrites` on a 40-entry table. **Accept** `Mutate` only if it is within 2× of `Set` for one key. Otherwise ship it with the `Keys` option as the documented fast path, with the numbers on the Data page.
 - `Load + release a profile` with and without `Validate`, to report what validation costs per load.
 
-## Phase 3: shared Zone scheduler (0.5.0)
+## Phase 3: shared Zone scheduler (shipped in 0.5.0)
 
 ### Design
 
@@ -330,7 +330,7 @@ Also in this phase:
 - Real clients: an `Interest` phase where 8 clients move between 4 zones, measuring per-client bytes (engine `DataSendKbps`) for members and non-members and the server tick time. **Expected and required:** non-members' bytes for the share equal the idle baseline.
 - Coalescing: k = 1, 2 and 10 changes per frame, bytes and server time. Accept the default-off option regardless (it is a behaviour choice), but publish the numbers.
 
-## Phase 5: optional diagnostics (0.5.0, built alongside Phase 3)
+## Phase 5: optional diagnostics (partly shipped in 0.5.0)
 
 ### Design
 
@@ -386,7 +386,7 @@ Considered and left out to avoid abstraction or overhead:
 | Version | Contents | Done when |
 | --- | --- | --- |
 | **0.4.0** (released) | Phase 0 (type tests, lazy-graph test, leak/bench helpers, review fixes) + Phase 1 (contracts) + Phase 2 (`Mutate`, `Validate`, `CheckWrites`, typed backends) | CI green including the `fail` type tests; no regression on any existing case; template migrated; hostile-client test passes through contracts |
-| **0.5.0** | Phase 0 leftovers (soak result, characters-on load phase) + Phase 3 (Zone scheduler, generic `Zone<T>`, O(1) `Untrack`) + Phase 5 (Metrics option, Replication `GetStats`) | Soak result in Benchmarks.md; scheduler scale curve published; `Metrics`-absent A/B shows no regression |
+| **0.5.0** (released, except the items listed under [Status](#status)) | Phase 0 leftovers (soak result, characters-on load phase) + Phase 3 (Zone scheduler, generic `Zone<T>`, O(1) `Untrack`) + Phase 5 (Metrics option, Replication `GetStats`) | Soak result in Benchmarks.md; scheduler scale curve published; `Metrics`-absent A/B shows no regression |
 | **0.6.0** | Phase 4 (group shares, typed keys, coalescing) | Randomized version test and real-client interest phase pass; non-member bytes equal idle |
 | **Toward 1.0** | API freeze (unchanged from [Roadmap](Roadmap.md#toward-10)) | — |
 

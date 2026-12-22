@@ -82,16 +82,16 @@ Phases 0, 1 and 2 of the [implementation roadmap](ImplementationRoadmap.md).
 - **Verification:** ✅ type tests that must fail (11 cases), a lazy-loading test that enforces the dependency table, and 84 more tests (387). A hostile real client exercises contract endpoints.
 - **Types:** ✅ typed `Logger` options, `Cleanup:Connect` callbacks and Data backends; 84 root types.
 
-## Unreleased — Zone scheduler and stats
+## v0.5.0 — Zone scheduler and stats · released 2026-12-22
 
-Phase 3 and part of Phase 5 of the [implementation roadmap](ImplementationRoadmap.md). On `main`, not in a release yet.
+Phase 3 and part of Phase 5 of the [implementation roadmap](ImplementationRoadmap.md).
 
 - **Zone:** ✅ `Zone.Scheduler` (one Heartbeat connection, shared position reads, a time budget), intervals that don't drift, faster `Untrack`, typed `Zone<T>`.
 - **Stats:** ✅ `GetStats()` on the scheduler and on both sides of Replication, and an optional `Metrics` object for the scheduler and the Replication server.
 
 ## Next
 
-The rest of the plan for 0.5.0 and 0.6.0 (`Metrics` for Network and Data, interest-based Replication) is in the [implementation roadmap](ImplementationRoadmap.md). The items below come first.
+The rest of the plan (`Metrics` for Network and Data, interest-based Replication) is in the [implementation roadmap](ImplementationRoadmap.md). The items below come first.
 
 - **Soak:** publish a multi-hour soak result with its control run.
 - **Pool:** measure memory over long sessions.
