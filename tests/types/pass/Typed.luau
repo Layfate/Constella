@@ -143,3 +143,37 @@ local custom_signal = {
 cleanup:Connect(custom_signal, function(...)
 	print(...)
 end)
+
+-- Zone -----------------------------------------------------------------------------
+
+local zones: Constella.ZoneScheduler = Constella.Zone.Scheduler.new({
+	Budget = 0.5,
+	Metrics = Constella.Debug.Metrics.new(),
+})
+local shopZone: Constella.Zone<Player> = Constella.Zone.new(workspace:FindFirstChildOfClass("Part") :: Part, {
+	Scheduler = zones,
+	Interval = 0.25,
+})
+shopZone.Entered:Connect(function(player)
+	print(player.UserId)
+end)
+for _, player in shopZone:GetInside() do
+	print(player.UserId)
+end
+-- Without a type argument a zone tracks anything, as before.
+local anyZone: Constella.Zone = Constella.Zone.new({ Position = Vector3.zero, Radius = 5 })
+anyZone:Track(workspace.Terrain)
+anyZone:Track(Players:GetPlayers()[1])
+local inferredZone = Constella.Zone.new({ Position = Vector3.zero, Radius = 5 })
+inferredZone:Track(workspace.Terrain)
+inferredZone.Entered:Connect(function(player: Player)
+	print(player.UserId)
+end)
+local zoneStats: Constella.ZoneSchedulerStats = zones:GetStats()
+print(zoneStats.MaxFrameMs)
+
+-- Replication stats ----------------------------------------------------------------
+
+local replicator = Constella.Replication.Server.new("Measured", { Metrics = Constella.Debug.Metrics.new() })
+local sent: Constella.ReplicationServerStats = replicator:GetStats()
+print(sent.EstimatedBytes)

@@ -2,6 +2,28 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). Until 1.0.0, minor versions (0.x) may contain breaking changes.
 
+## Unreleased
+
+A shared scheduler for games with many zones, zone intervals that no longer drift, and stats for Zone and Replication.
+
+### Added
+- **`Zone.Scheduler`**: zones created with `{ Scheduler = scheduler }` share one Heartbeat connection and one position read per item per frame. `Budget` limits the milliseconds spent per frame; zones that don't fit go first in the next one. Events fire in the same order as with separate zones. See [Zone](https://github.com/Layfate/Constella/blob/main/docs/Zone.md#many-zones-share-a-scheduler).
+- **`Zone<T>`**: annotate a zone (`Constella.Zone<Player>`) to type-check `Track`, `Entered`, `Exited` and `GetInside`. Without an annotation a zone tracks anything, as before.
+- **`GetStats()`** on `Zone.Scheduler`, `Replication.Server` and `Replication.Client`, and a **`Metrics`** option on the scheduler and the Replication server that records the same into a `Debug.Metrics` object. See [Debug](https://github.com/Layfate/Constella/blob/main/docs/Debug.md#what-constella-records).
+- **Types:** `ZoneScheduler`, `ZoneSchedulerOptions`, `ZoneSchedulerStats`, `ReplicationServerStats` and `ReplicationClientStats` (89 root types).
+- **Tests:** 27 more (414), with the enter and exit tests also run through a scheduler, and 2 more type tests that must fail (13).
+- **Benchmarks:** 10, 50 and 500 zones in one frame, separate against scheduled, and tracking and untracking 1,000 items.
+
+### Fixed
+- **Zone:** every update restarted the interval, so each period was up to a frame too long: `Interval = 0.1` at 25 frames per second updated 8.3 times a second instead of 10. The remainder now carries over.
+
+### Performance
+- **Zone:** `Untrack` no longer searches and shifts the list of tracked items. Tracking and untracking 1,000 items takes about a third less time (−33% [−56, −10]).
+- **Zone:** with every zone due in the same frame, a scheduler takes 23% less time than separate zones in 0.4.0 for 10 zones and 8 Parts, 37% less for 50 zones and 50 Parts, and 46% less for 500 zones and 50 Parts. Existing Zone and Replication cases pass the regression gate ([Benchmarks](https://github.com/Layfate/Constella/blob/main/docs/Benchmarks.md#zone-scheduler-unreleased)).
+
+### Upgrade notes
+- Zones now update as often as their `Interval` says, which is slightly more often than before. Code that counted on the longer period (say, damage dealt per `Step`) should use elapsed time instead.
+
 ## 0.4.0 — 2026-11-20
 
 Typed Network contracts, typed Data writes, two client-side memory leaks fixed, and type tests that fail when a type silently becomes `any`. Every addition is opt-in; existing code runs unchanged. See the [implementation roadmap](https://github.com/Layfate/Constella/blob/main/docs/ImplementationRoadmap.md) for the plan this release follows.

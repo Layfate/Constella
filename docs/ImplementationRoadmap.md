@@ -26,6 +26,16 @@ Each one is built from the existing 13 modules. None adds a module, a dependency
 | Template and demo on contracts | Template on contracts; the `src/` demo stays on the plain API | The demo also shows that untyped code keeps working unchanged |
 | Spikes: typed validators, typed client results | Not done; `Invoke` keeps returning `(boolean, ...any)` | No design found that types results without a per-call allocation; the limit is documented in Network.md |
 
+**On `main`, for 0.5.0: Phase 3 and part of Phase 5.** Still open for 0.5.0: the soak result and the characters-on load phase (0.4), and `Metrics` for Network and Data with the `Mutate` audit (Phase 5). Differences from the plan:
+
+| Planned | Built | Why |
+| --- | --- | --- |
+| Position cache cleared at the end of the frame | Also cleared whenever a zone fires events | A handler that teleports a player would otherwise make the next zone fire for a position the player had already left |
+| A zone is never skipped twice in a row | Zones over budget wait first come, first served | Forcing every skipped zone into the next frame would break the budget exactly when it matters. The queue still gives every zone its turn |
+| Interval drift fixed only in the scheduler | Fixed for every zone | [Decision 4](#decisions-to-make): zones now update as often as their `Interval` says, with an upgrade note |
+| Cached `HumanoidRootPart` per player | Not built | Needs connections per player and a measurement with real characters; the shared reads already remove most of the lookups |
+| Spatial index | Not built | The 500-zone case is over its 1 ms threshold when every zone is due in the same frame (2.8 ms), so it is worth trying next; `Budget` spreads that load meanwhile |
+
 ## Ground rules
 
 Every item below has to meet all of these. A change that can't is cut, not weakened.

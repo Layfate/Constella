@@ -124,6 +124,91 @@ return function(t, Constella)
 		end)
 	end)
 
+	t.describe("stats", function()
+		-- Server.new with a fixed audience instead of the game's players.
+		local function counted(options)
+			options.Parent = Instance.new("Folder")
+			options.OnError = function() end
+			local server = Replication.Server.new("ReplicationStats", options)
+			local audience = { {}, {}, {} }
+			server._audience = function(_, share)
+				return if share.player then { share.player } else audience
+			end
+			server._update.FireList = function() end
+			return server
+		end
+
+		t.it("counts full updates, rejections, snapshots and bytes per recipient", function()
+			local metrics = Constella.Debug.Metrics.new()
+			local server = counted({ Metrics = metrics })
+			local score = State.new(1)
+			local share = server:Share("Score", score) -- 9 bytes to 3 players
+			local one = server:GetStats()
+			expect(one.Shares).toBe(1)
+			expect(one.FullUpdates).toBe(1)
+			local size = Constella.Network.Payload.measure({ MaxBytes = 1000 }, 1)
+			expect(one.EstimatedBytes).toBe(size * 3)
+
+			local alice = { Name = "Alice" }
+			server:ShareWith(alice, "Coins", State.new(5)) -- to 1 player
+			score:Set(2)
+			score:Set(function() end) -- rejected
+			snapshot(server, alice)
+			local stats = server:GetStats()
+			expect(stats).toEqual({
+				Shares = 2,
+				FullUpdates = 3,
+				PatchUpdates = 0,
+				Rejected = 1,
+				Snapshots = 1,
+				EstimatedBytes = size * 7,
+			})
+			expect(metrics:Snapshot().Counters).toEqual({
+				["Replication.FullUpdates"] = 3,
+				["Replication.EstimatedBytes"] = size * 7,
+				["Replication.Rejected"] = 1,
+				["Replication.Snapshots"] = 1,
+			})
+			share:Stop()
+			expect(server:GetStats().Shares).toBe(1)
+			expect(one.Shares).toBe(1) -- earlier results don't change
+			server:Destroy()
+			expect(server:GetStats().Shares).toBe(0)
+		end)
+
+		t.it("counts patches with Delta, and the client counts what it applied", function()
+			local server = counted({ Delta = true })
+			local mirror = Replication._newMirror()
+			server._update.FireList = function(_, _, ...)
+				mirror:Apply(...)
+			end
+			local items = {}
+			for index = 1, 40 do
+				items[index] = "Item" .. index
+			end
+			local state = State.new({ Coins = 0, Items = items })
+			server:Share("Inventory", state)
+			local full = server:GetStats().EstimatedBytes
+			state:Set({ Coins = 1, Items = items })
+			state:Set(5) -- not a table: sent whole
+			local stats = server:GetStats()
+			expect(stats.FullUpdates).toBe(2)
+			expect(stats.PatchUpdates).toBe(1)
+			expect(stats.EstimatedBytes - full).toBeLessThan(full / 2)
+			expect(mirror:GetStats()).toEqual({ FullUpdates = 2, PatchUpdates = 1, HeldPatches = 0, Resyncs = 0 })
+
+			mirror:Apply("Later", {}, 101, false, 100) -- builds on a value not seen yet
+			expect(mirror:GetStats().HeldPatches).toBe(1)
+			mirror._fetch = function()
+				return true, {}
+			end
+			mirror:_resync()
+			expect(mirror:GetStats().Resyncs).toBe(1)
+			mirror:Destroy()
+			server:Destroy()
+		end)
+	end)
+
 	t.describe("client mirror", function()
 		t.it("applies values and ignores stale versions", function()
 			local mirror = Replication._newMirror()

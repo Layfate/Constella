@@ -32,7 +32,7 @@ Data      -> Signal, Promise  (parts, each loaded on demand:
 Replication -> State, Network
 ```
 
-Type-only imports (`type Logger = typeof(require(...Debug).Logger.new(""))`) aren't run, so Network, Replication and Data never load Debug. `tests/server/Lazy.spec.luau` enforces this table: it requires every module and part from a copy of the package that contains only its listed dependencies, so an undeclared `require` fails the suite.
+Type-only imports (`type Logger = typeof(require(...Debug).Logger.new(""))`) aren't run, so Network, Replication, Data and Zone never load Debug. `tests/server/Lazy.spec.luau` enforces this table: it requires every module and part from a copy of the package that contains only its listed dependencies, so an undeclared `require` fails the suite.
 
 ## Naming conventions
 

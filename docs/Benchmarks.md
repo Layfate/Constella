@@ -2,6 +2,23 @@
 
 Measurements, including where Constella loses: library benchmarks on a Roblox server (below), [real clients](#real-clients) with engine-measured traffic, a [soak harness](#soak) for multi-hour runs, and a [like-for-like Signal comparison](#signal-against-sleitnicksignal). [Independent verification](#independent-verification) says who produced these and how to reproduce them. The server tables are historical measurements for the commit named below. They predate the 0.3.1 lifecycle fixes and the 0.3.2 and 0.3.3 speedups; see the [changelog](../CHANGELOG.md) for those A/B results. Every pull request reruns the whole suite on a Roblox server against the code it changes, and fails if anything got measurably slower (see [How to run](#how-to-run)), so these numbers are checked continuously rather than once.
 
+## Zone scheduler (unreleased)
+
+Local Studio 0.751.0.7511598 on an AMD Ryzen 7 5700X, 2026-12-22, `studio_bench.ps1 -Runs 15 -Groups Zone`, against 0.4.0 in the same session (Replication: a separate 7-run session). The Roblox player was open on the machine, so read the medians, not the worst runs.
+
+One frame in which every zone is due, all tracking the same Parts (median µs):
+
+| Zones × Parts | Separate zones, 0.4.0 | Separate zones | One `Zone.Scheduler` | Scheduler against 0.4.0 |
+| --- | ---: | ---: | ---: | ---: |
+| 10 × 8 | 14.2 | 14.1 | **11.0** | −23% |
+| 50 × 50 | 408 | 415 | **255** | −37% |
+| 500 × 50 | 5,264 | 4,719 | **2,829** | −46% |
+
+- **What is saved is the position reads.** Every zone still tests every item, so 500 zones that are all due at once still cost 2.8 ms; use `Budget` to spread them over frames.
+- **Parts stand in for players**, which can't be created in Edit mode. Reading a player's position costs more than a Part's (it looks up the character's root), so the saving for players should be larger; that hasn't been measured yet.
+- **Existing cases pass the regression gate.** A step of 100 custom points: −1% [−4, +2]. A step of 100 Parts: +7% [+2, +10] here and +1% [−1, +4] in the 7-run session, while the separate-zone rows above, which run the same code, stay within 2% or get faster. A Replication publish with the new counters: +3% [−12, +20] in full and +2% [−1, +10] with Delta.
+- **Tracking and then untracking 1,000 items** takes 403 µs against 597: −33% [−56, −10]. This case varies a lot from run to run.
+
 ## 0.4.0 against 0.3.7
 
 | | |

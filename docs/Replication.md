@@ -31,9 +31,10 @@ end)
 
 | Server | Description |
 | --- | --- |
-| `Replication.Server.new(namespace, { Parent?, Logger?, OnError?, MaxValueBytes?, Delta? }?)` | Creates its own [Network](Network.md) namespace. `Delta = true` sends table changes as patches (see below) |
+| `Replication.Server.new(namespace, { Parent?, Logger?, OnError?, MaxValueBytes?, Delta?, Metrics? }?)` | Creates its own [Network](Network.md) namespace. `Delta = true` sends table changes as patches (see below) |
 | `replicator:Share(name, state)` | Public. Returns a share with `:Stop()` |
 | `replicator:ShareWith(player, name, state)` | Private. Removed automatically when the player leaves. For a player who already left (for example after a yielding profile load), returns a share that is already stopped |
+| `replicator:GetStats()` | `{ Shares, FullUpdates, PatchUpdates, Rejected, Snapshots, EstimatedBytes }`, counted since it was created (`Shares`: now). `EstimatedBytes` adds up every recipient of every update, by Network's size estimate; snapshots aren't included. `Metrics` records the same into a [Debug](Debug.md#what-constella-records) metrics object |
 | `replicator:Destroy()` | |
 
 | Client | Description |
@@ -41,6 +42,7 @@ end)
 | `Replication.Client.new(namespace, { Timeout? }?)` | Yields until the initial snapshot arrives |
 | `replica:Get(name)` | A read-only state (nil until the value is known) |
 | `replica:Observe(name, fn)` | |
+| `replica:GetStats()` | `{ FullUpdates, PatchUpdates, HeldPatches, Resyncs }`. A growing `Resyncs` means patches often can't be applied |
 | `replica:Destroy()` | |
 
 A name can be public or private, not both. Private names can be reused across players, so each player can have their own `"Coins"`.
