@@ -52,6 +52,7 @@ local Network = require(script.Parent.Network)
 -- Type only: `typeof` in a type annotation isn't evaluated at runtime, so
 -- Replication still doesn't load Debug unless you pass it a logger.
 type Logger = typeof(require(script.Parent.Debug).Logger.new(""))
+type Metrics = typeof(require(script.Parent.Debug).Metrics.new())
 
 export type ServerOptions = {
 	Parent: Instance?,
@@ -62,6 +63,35 @@ export type ServerOptions = {
 	MaxValueBytes: number?,
 	--- Send table changes as patches when that is smaller. Defaults to false.
 	Delta: boolean?,
+	--- A Constella.Debug metrics object that receives Replication.* measurements.
+	Metrics: Metrics?,
+}
+
+export type ServerStats = {
+	--- Values shared now (a private share counts once per player).
+	Shares: number,
+	--- Updates sent as the whole value, new shares included.
+	FullUpdates: number,
+	--- Updates sent as a patch (Delta).
+	PatchUpdates: number,
+	--- Changes that weren't sent because the value can't be replicated.
+	Rejected: number,
+	--- Snapshots served: one per client that connects, plus resyncs.
+	Snapshots: number,
+	--- Estimated bytes of all updates, summed over their recipients.
+	--- Snapshots aren't included.
+	EstimatedBytes: number,
+}
+
+export type ClientStats = {
+	--- Whole values applied, those from snapshots included.
+	FullUpdates: number,
+	--- Patches applied (Delta).
+	PatchUpdates: number,
+	--- Patches waiting now for the value they build on.
+	HeldPatches: number,
+	--- Times a new snapshot was fetched because a patch couldn't be applied.
+	Resyncs: number,
 }
 
 export type ClientOptions = {
@@ -77,12 +107,14 @@ export type Share = {
 export type ReplicationServer = {
 	Share: (self: ReplicationServer, name: string, state: any) -> Share,
 	ShareWith: (self: ReplicationServer, player: Player, name: string, state: any) -> Share,
+	GetStats: (self: ReplicationServer) -> ServerStats,
 	Destroy: (self: ReplicationServer) -> (),
 }
 
 export type ReplicationClient = {
 	Get: (self: ReplicationClient, name: string) -> State.Computed<any>,
 	Observe: (self: ReplicationClient, name: string, callback: (value: any) -> ()) -> State.Connection,
+	GetStats: (self: ReplicationClient) -> ClientStats,
 	Destroy: (self: ReplicationClient) -> (),
 }
 
@@ -274,8 +306,34 @@ function ServerClass._nextVersion(self: any): number
 	return self._clock
 end
 
-function ServerClass._broadcast(self: any, share: any, removed: boolean)
-	self._update:FireList(self:_audience(share), share.name, share.value, share.version, removed)
+-- Counts one update of `size` estimated bytes sent to `recipients` players.
+function ServerClass._count(self: any, kind: string, size: number, recipients: number)
+	local stats = self._stats
+	stats[kind] += 1
+	stats.EstimatedBytes += size * recipients
+	local metrics = self._metrics
+	if metrics then
+		metrics:Increment(if kind == "PatchUpdates" then "Replication.PatchUpdates" else "Replication.FullUpdates")
+		metrics:Increment("Replication.EstimatedBytes", size * recipients)
+	end
+end
+
+function ServerClass._reject(self: any, share: any, reason: string)
+	self._stats.Rejected += 1
+	local metrics = self._metrics
+	if metrics then
+		metrics:Increment("Replication.Rejected")
+	end
+	self:_report(("'%s' was not replicated: %s"):format(share.name, reason))
+end
+
+-- Sends the whole value (`size` estimated bytes), or a removal.
+function ServerClass._broadcast(self: any, share: any, removed: boolean, size: number?)
+	local audience = self:_audience(share)
+	self._update:FireList(audience, share.name, share.value, share.version, removed)
+	if size then
+		self:_count("FullUpdates", size, #audience)
+	end
 end
 
 -- Applies a new value: validated first, then cached and sent. A rejected
@@ -289,7 +347,7 @@ function ServerClass._publish(self: any, share: any, value: any)
 	if self._delta and type(sent) == "table" and type(value) == "table" then
 		local reason, size = self:_validate(value)
 		if reason then
-			self:_report(("'%s' was not replicated: %s"):format(share.name, reason))
+			self:_reject(share, reason)
 			return
 		end
 		share.version = self:_nextVersion()
@@ -301,17 +359,19 @@ function ServerClass._publish(self: any, share: any, value: any)
 		local message = patch or {}
 		local patchSize = Network.Payload.measure(self._limits, message)
 		if patchSize ~= nil and patchSize < (size :: number) then
-			self._update:FireList(self:_audience(share), share.name, message, share.version, false, base)
+			local audience = self:_audience(share)
+			self._update:FireList(audience, share.name, message, share.version, false, base)
+			self:_count("PatchUpdates", patchSize, #audience)
 			return
 		end
-		self:_broadcast(share, false)
+		self:_broadcast(share, false, size)
 		return
 	end
 	-- Full send: validate, measure and take the replicator's own copy in one
 	-- walk. Snapshot ownership belongs to the replicator, even without Delta.
-	local ok, copy = Network.Payload.copyReplicable(self._limits, value)
+	local ok, copy, size = Network.Payload.copyReplicable(self._limits, value)
 	if not ok then
-		self:_report(("'%s' was not replicated: %s"):format(share.name, tostring(copy)))
+		self:_reject(share, tostring(copy))
 		return
 	end
 	share.version = self:_nextVersion()
@@ -319,7 +379,7 @@ function ServerClass._publish(self: any, share: any, value: any)
 	if self._delta then
 		share.sent = copy
 	end
-	self:_broadcast(share, false)
+	self:_broadcast(share, false, size)
 end
 
 function ServerClass._addShare(self: any, player: any, name: string, state: any, level: number): Share
@@ -336,7 +396,7 @@ function ServerClass._addShare(self: any, player: any, name: string, state: any,
 		error(PREFIX .. ("'%s' is already shared as %s"):format(name, existingKind), level)
 	end
 	local initial = state:Get()
-	local reason = self:_validate(initial)
+	local reason, size = self:_validate(initial)
 	if reason then
 		error(PREFIX .. ("'%s' cannot be replicated: %s"):format(name, reason), level)
 	end
@@ -384,7 +444,7 @@ function ServerClass._addShare(self: any, player: any, name: string, state: any,
 		self:_publish(share, value)
 	end)
 	-- Clients that are already connected learn about the new share now.
-	self:_broadcast(share, false)
+	self:_broadcast(share, false, size)
 	return (share :: any) :: Share
 end
 
@@ -463,6 +523,15 @@ function ServerClass._forgetPlayer(self: any, player: any)
 	self._private[player] = nil
 end
 
+--- Counters since the replicator was created. A new table every call.
+function ServerClass.GetStats(self: any): ServerStats
+	local stats: ServerStats = table.clone(self._stats)
+	for _, count in self._nameCounts do
+		stats.Shares += count
+	end
+	return stats
+end
+
 function ServerClass.Destroy(self: any)
 	if self._destroyed then
 		return
@@ -480,6 +549,8 @@ function ServerClass.Destroy(self: any)
 	end
 	table.clear(self._public)
 	table.clear(self._private)
+	table.clear(self._nameKinds)
+	table.clear(self._nameCounts)
 	self._playerRemoving:Disconnect()
 	self._net:Destroy()
 end
@@ -513,6 +584,15 @@ function Server.new(namespace: string, options: ServerOptions?): ReplicationServ
 		_nameCounts = {},
 		_limits = table.freeze({ MaxBytes = maxBytes, MaxDepth = 16, MaxNodes = 4096 }),
 		_delta = opts.Delta == true,
+		_metrics = opts.Metrics,
+		_stats = {
+			Shares = 0, -- filled in by GetStats
+			FullUpdates = 0,
+			PatchUpdates = 0,
+			Rejected = 0,
+			Snapshots = 0,
+			EstimatedBytes = 0,
+		},
 		_clock = 0,
 		_destroyed = false,
 		_onError = onError,
@@ -522,6 +602,11 @@ function Server.new(namespace: string, options: ServerOptions?): ReplicationServ
 	self._update = net:Event("Update")
 	self._fetch = net:Function("Fetch", { Schema = {}, RateLimit = { Count = 5, Per = 10 } })
 	self._fetch:SetHandler(function(player: Player)
+		self._stats.Snapshots += 1
+		local metrics = self._metrics
+		if metrics then
+			metrics:Increment("Replication.Snapshots")
+		end
 		return self:_snapshotFor(player)
 	end)
 	self._playerRemoving = Players.PlayerRemoving:Connect(function(player: Player)
@@ -590,6 +675,7 @@ function MirrorClass._resync(self: any)
 		return
 	end
 	self._resyncing = true
+	self._stats.Resyncs += 1
 	task.spawn(function()
 		local delay = self._resyncDelay or RESYNC_DELAY
 		for attempt = 1, RESYNC_ATTEMPTS do
@@ -617,13 +703,14 @@ function MirrorClass._resync(self: any)
 end
 
 -- Applies `patch` to the entry's current value. Returns false if it can't.
-local function applyTo(entry: any, patch: any, version: number): boolean
+local function applyTo(entry: any, patch: any, version: number, stats: ClientStats): boolean
 	local current = entry.value:Get()
 	local updated = if type(current) == "table" then applyPatch(current, patch, 1) else nil
 	if updated == nil then
 		return false
 	end
 	entry.version = version
+	stats.PatchUpdates += 1
 	entry.value:Set(updated)
 	return true
 end
@@ -647,7 +734,7 @@ function MirrorClass._drain(self: any, entry: any)
 			break
 		end
 		local item = table.remove(held, found)
-		if not applyTo(entry, item.patch, item.version) then
+		if not applyTo(entry, item.patch, item.version, self._stats) then
 			entry.held = nil
 			self:_requestResync()
 			return
@@ -675,11 +762,12 @@ function MirrorClass.Apply(self: any, name: any, value: any, version: any, _remo
 	end
 	if base == nil then
 		entry.version = version
+		self._stats.FullUpdates += 1
 		entry.value:Set(value)
 	elseif type(base) ~= "number" then
 		return
 	elseif base == entry.version then
-		if not applyTo(entry, value, version) then
+		if not applyTo(entry, value, version, self._stats) then
 			self:_requestResync()
 			return
 		end
@@ -708,6 +796,16 @@ function MirrorClass.Get(self: any, name: string): any
 	return self:_entry(name).readOnly
 end
 
+function MirrorClass.GetStats(self: any): ClientStats
+	local stats: ClientStats = table.clone(self._stats)
+	for _, entry in self._entries do
+		if entry.held then
+			stats.HeldPatches += #entry.held
+		end
+	end
+	return stats
+end
+
 function MirrorClass.Destroy(self: any)
 	if self._destroyed then
 		return
@@ -722,7 +820,13 @@ function MirrorClass.Destroy(self: any)
 end
 
 local function newMirror(): any
-	return setmetatable({ _entries = {}, _destroyed = false, _resyncing = false }, MirrorClass)
+	return setmetatable({
+		_entries = {},
+		_destroyed = false,
+		_resyncing = false,
+		-- HeldPatches is filled in by GetStats.
+		_stats = { FullUpdates = 0, PatchUpdates = 0, HeldPatches = 0, Resyncs = 0 },
+	}, MirrorClass)
 end
 
 local ClientClass = {}
@@ -735,6 +839,11 @@ end
 
 function ClientClass.Observe(self: any, name: string, callback: (any) -> ()): any
 	return self._mirror:Get(name):Observe(callback)
+end
+
+--- Counters since the client was created. A new table every call.
+function ClientClass.GetStats(self: any): ClientStats
+	return self._mirror:GetStats()
 end
 
 function ClientClass.Destroy(self: any)

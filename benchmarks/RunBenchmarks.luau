@@ -407,6 +407,65 @@ return function(options: { Runs: number?, Packages: { Package }?, Groups: { stri
 			end
 		end)
 
+		case("Zone", "Track + Untrack 1,000 items", "Constella.Zone" .. suffix, 5, function(n)
+			for _ = 1, n do
+				local zone = Zone.new({ Position = Vector3.zero, Radius = 5 }, { AutoUpdate = false })
+				for index = 1, 1000 do
+					zone:Track(index, noop)
+				end
+				for index = 1, 1000 do
+					zone:Untrack(index)
+				end
+				zone:Destroy()
+			end
+		end)
+		-- One frame in which every zone is due, all tracking the same Parts
+		-- (players can't be created here; reading a player's position costs
+		-- more, so a scheduler saves more than this shows). Stepped directly,
+		-- so frame timing isn't measured. A tenth of the Parts are in a zone.
+		for _, size in { { 10, 8, 500 }, { 50, 50, 40 }, { 500, 50, 4 } } do
+			local zoneCount, partCount, iterations = size[1], size[2], size[3]
+			local parts = {}
+			for index = 1, partCount do
+				local part = keep(Instance.new("Part"))
+				part.Position = Vector3.new(if index % 10 == 0 then 0 else 1000, 0, 0)
+				parts[index] = part
+			end
+			local function zones(zoneOptions)
+				local list = {}
+				for index = 1, zoneCount do
+					local zone = keep(Zone.new({ Position = Vector3.new(index * 60, 0, 0), Radius = 40 }, zoneOptions))
+					for _, part in parts do
+						zone:Track(part)
+					end
+					list[index] = zone
+				end
+				return list
+			end
+			local name = ("One frame, %d zones tracking the same %d Parts"):format(zoneCount, partCount)
+			local separate = zones({ AutoUpdate = false })
+			case("Zone", name, "Constella.Zone, separate zones" .. suffix, iterations, function(n)
+				for _ = 1, n do
+					for _, zone in separate do
+						zone:Step()
+					end
+				end
+			end)
+			-- Since 0.5.0.
+			local hasScheduler, Scheduler = pcall(function()
+				return Zone.Scheduler
+			end)
+			if hasScheduler and Scheduler then
+				local scheduler = keep(Scheduler.new({ AutoUpdate = false }))
+				zones({ Scheduler = scheduler, Interval = 0 })
+				case("Zone", name, "Constella.Zone, one `Zone.Scheduler`" .. suffix, iterations, function(n)
+					for _ = 1, n do
+						scheduler:Step(1 / 60)
+					end
+				end)
+			end
+		end
+
 		-- Replication: the remote itself isn't measured (no players here).
 		local Replication = Constella.Replication
 		for _, delta in { false, true } do
@@ -1126,7 +1185,7 @@ return function(options: { Runs: number?, Packages: { Package }?, Groups: { stri
 
 	table.insert(
 		lines,
-		"| Group | Case | Implementation | Median µs/op | Best run | Worst run | vs baseline (95% CI) |"
+		"| Group | Case | Implementation | Median Âµs/op | Best run | Worst run | vs baseline (95% CI) |"
 	)
 	table.insert(lines, "| --- | --- | --- | ---: | ---: | ---: | --- |")
 	for _, entry in cases do

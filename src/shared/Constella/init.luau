@@ -189,6 +189,8 @@ export type ReplicationServer = Replication.ReplicationServer
 export type ReplicationServerOptions = Replication.ServerOptions
 export type ReplicationClient = Replication.ReplicationClient
 export type ReplicationClientOptions = Replication.ClientOptions
+export type ReplicationServerStats = Replication.ServerStats
+export type ReplicationClientStats = Replication.ClientStats
 export type ReplicationShare = Replication.Share
 
 -- Data
@@ -216,9 +218,12 @@ export type ComponentOptions = Component.Options
 export type Pool<T> = Pool.Pool<T>
 export type PoolOptions<T> = Pool.Options<T>
 export type PoolStats = Pool.Stats
-export type Zone = Zone.Zone
+export type Zone<T = any> = Zone.Zone<T>
 export type ZoneOptions = Zone.Options
 export type ZoneShape = Zone.Shape
+export type ZoneScheduler = Zone.Scheduler
+export type ZoneSchedulerOptions = Zone.SchedulerOptions
+export type ZoneSchedulerStats = Zone.SchedulerStats
 export type BoxShape = Zone.BoxShape
 export type SphereShape = Zone.SphereShape
 
