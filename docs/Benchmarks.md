@@ -2,7 +2,7 @@
 
 Measurements, including where Constella loses: library benchmarks on a Roblox server (below), [real clients](#real-clients) with engine-measured traffic, a [soak harness](#soak) for multi-hour runs, and a [like-for-like Signal comparison](#signal-against-sleitnicksignal). [Independent verification](#independent-verification) says who produced these and how to reproduce them. The server tables are historical measurements for the commit named below. They predate the 0.3.1 lifecycle fixes and the 0.3.2 and 0.3.3 speedups; see the [changelog](../CHANGELOG.md) for those A/B results. Every pull request reruns the whole suite on a Roblox server against the code it changes, and fails if anything got measurably slower (see [How to run](#how-to-run)), so these numbers are checked continuously rather than once.
 
-## Zone scheduler (unreleased)
+## Zone scheduler (0.5.0)
 
 Local Studio 0.751.0.7511598 on an AMD Ryzen 7 5700X, 2026-12-22, `studio_bench.ps1 -Runs 15 -Groups Zone`, against 0.4.0 in the same session (Replication: a separate 7-run session). The Roblox player was open on the machine, so read the medians, not the worst runs.
 

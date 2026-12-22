@@ -12,7 +12,7 @@
 	`Constella.Store<T>`, ...); see the end of this file.
 ]=]
 
-local VERSION = "0.4.0"
+local VERSION = "0.5.0"
 local AUTHOR = "Zense"
 
 -- Modules shipped in this version (key -> child ModuleScript name).

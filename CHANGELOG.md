@@ -2,7 +2,7 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). Until 1.0.0, minor versions (0.x) may contain breaking changes.
 
-## Unreleased
+## 0.5.0 — 2026-12-22
 
 A shared scheduler for games with many zones, zone intervals that no longer drift, and stats for Zone and Replication.
 
@@ -19,7 +19,7 @@ A shared scheduler for games with many zones, zone intervals that no longer drif
 
 ### Performance
 - **Zone:** `Untrack` no longer searches and shifts the list of tracked items. Tracking and untracking 1,000 items takes about a third less time (−33% [−56, −10]).
-- **Zone:** with every zone due in the same frame, a scheduler takes 23% less time than separate zones in 0.4.0 for 10 zones and 8 Parts, 37% less for 50 zones and 50 Parts, and 46% less for 500 zones and 50 Parts. Existing Zone and Replication cases pass the regression gate ([Benchmarks](https://github.com/Layfate/Constella/blob/main/docs/Benchmarks.md#zone-scheduler-unreleased)).
+- **Zone:** with every zone due in the same frame, a scheduler takes 23% less time than separate zones in 0.4.0 for 10 zones and 8 Parts, 37% less for 50 zones and 50 Parts, and 46% less for 500 zones and 50 Parts. Existing Zone and Replication cases pass the regression gate ([Benchmarks](https://github.com/Layfate/Constella/blob/main/docs/Benchmarks.md#zone-scheduler-050)).
 
 ### Upgrade notes
 - Zones now update as often as their `Interval` says, which is slightly more often than before. Code that counted on the longer period (say, damage dealt per `Step`) should use elapsed time instead.

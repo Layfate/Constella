@@ -45,7 +45,7 @@ end
 - Events are the same, in the same order, as with separate zones (unless the budget defers some).
 - `scheduler:Destroy()` stops the updates. Its zones stay usable through `zone:Step()`.
 
-With every zone due in the same frame and 50 tracked Parts, a scheduler took 0.26 ms instead of 0.41 for 50 zones, and 2.8 ms instead of 5.3 for 500 ([Benchmarks](Benchmarks.md#zone-scheduler-unreleased)).
+With every zone due in the same frame and 50 tracked Parts, a scheduler took 0.26 ms instead of 0.41 for 50 zones, and 2.8 ms instead of 5.3 for 500 ([Benchmarks](Benchmarks.md#zone-scheduler-050)).
 
 ## Types
 
